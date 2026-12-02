@@ -1,0 +1,43 @@
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: studytime-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: studytime
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: studytime
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U studytime -d studytime"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  app:
+    build: ./app
+    container_name: studytime-app
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://studytime:${DB_PASSWORD}@db:5432/studytime
+      PORT: "3000"
+      HOSTNAME: "0.0.0.0"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      # Каталог релизов APK (latest.json + apk), монтируется read-only
+      - ./releases:/app/releases:ro
+    networks:
+      - internal
+      - proxy
+
+networks:
+  internal:
+    driver: bridge
+  proxy:
+    external: true

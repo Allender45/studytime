@@ -1,0 +1,23 @@
+# Android / Gradle
+.gradle/
+**/build/
+local.properties
+.android-build/
+*.apk
+*.keystore
+
+# Next.js / Node
+node_modules/
+.next/
+.env
+.env.local
+
+# Данные деплоя (БД, релизы APK)
+data/
+releases/
+
+# IDE / OS
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
