@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import PhoneInput from "@/components/PhoneInput";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -13,6 +14,10 @@ export default function RegisterPage() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (phone.length !== 10) {
+      setError("Введите номер полностью (10 цифр)");
+      return;
+    }
     setBusy(true);
     setError("");
     const res = await fetch("/api/v1/auth/register", {
@@ -41,11 +46,9 @@ export default function RegisterPage() {
             onChange={(e) => setName(e.target.value)}
             required
           />
-          <input
-            placeholder="Телефон (например, +7 900 123-45-67)"
-            inputMode="tel"
+          <PhoneInput
             value={phone}
-            onChange={(e) => setPhone(e.target.value)}
+            onChange={setPhone}
             required
           />
           <input

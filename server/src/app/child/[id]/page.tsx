@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import PhoneInput from "@/components/PhoneInput";
 
 interface Settings {
   rewardMin: number;
@@ -206,8 +207,8 @@ export default function ChildPage() {
         <div className="card">
           <h2>Доступ для других родителей</h2>
           <div className="row">
-            <input style={{ width: 200 }} placeholder="Телефон" value={memberPhone}
-              onChange={(e) => setMemberPhone(e.target.value)} />
+            <PhoneInput value={memberPhone} onChange={setMemberPhone}
+              style={{ width: 200 }} />
             <select value={memberRole} onChange={(e) => setMemberRole(e.target.value)}
               style={{ width: 160 }}>
               <option value="viewer">Только просмотр</option>

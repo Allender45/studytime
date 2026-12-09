@@ -6,11 +6,12 @@ import { query } from "./db";
 
 // ---------- Утилиты ----------
 
-/** Нормализация телефона: только цифры. "8" в начале (RU) → "7". */
+/** Нормализация телефона к формату хранения: 10 цифр без кода страны (9630040555). Принимает +7…, 8…, маску. */
 export function normalizePhone(raw: string): string {
   let digits = raw.replace(/\D/g, "");
-  if (digits.length === 11 && digits.startsWith("8")) digits = "7" + digits.slice(1);
-  if (digits.length === 10) digits = "7" + digits;
+  if (digits.length >= 11 && (digits.startsWith("7") || digits.startsWith("8"))) {
+    digits = digits.slice(1);
+  }
   return digits;
 }
 

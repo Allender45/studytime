@@ -20,7 +20,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const phone = normalizePhone(body?.phone ?? "");
   const role = body?.role === "editor" ? "editor" : "viewer";
 
-  if (phone.length < 11) return err("Некорректный номер телефона");
+  if (phone.length !== 10) return err("Некорректный номер телефона");
 
   // Участник должен быть уже зарегистрирован
   const { rows: users } = await query<{ id: string; name: string }>(

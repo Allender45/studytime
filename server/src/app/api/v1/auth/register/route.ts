@@ -17,7 +17,7 @@ export async function POST(req: Request) {
   const password = body.password ?? "";
   const name = (body.name ?? "").trim().slice(0, 100);
 
-  if (phone.length < 11) return err("Некорректный номер телефона");
+  if (phone.length !== 10) return err("Некорректный номер телефона");
   if (password.length < 8) return err("Пароль — минимум 8 символов");
 
   const existing = await query("SELECT id FROM users WHERE phone = $1", [phone]);

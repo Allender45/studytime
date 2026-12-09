@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import PhoneInput from "@/components/PhoneInput";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -12,6 +13,10 @@ export default function LoginPage() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (phone.length !== 10) {
+      setError("Введите номер полностью (10 цифр)");
+      return;
+    }
     setBusy(true);
     setError("");
     const res = await fetch("/api/v1/auth/login", {
@@ -34,11 +39,9 @@ export default function LoginPage() {
         <h1>StudyTime</h1>
         <h2>Вход для родителей</h2>
         <form onSubmit={submit}>
-          <input
-            placeholder="Телефон"
-            inputMode="tel"
+          <PhoneInput
             value={phone}
-            onChange={(e) => setPhone(e.target.value)}
+            onChange={setPhone}
             required
           />
           <input
