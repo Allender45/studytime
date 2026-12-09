@@ -4,7 +4,9 @@
 /** Извлекает цифры номера из любого ввода (+7…, 8…, с маской и без). Возвращает до 10 цифр без кода страны. */
 export function extractPhoneDigits(raw: string): string {
   let digits = raw.replace(/\D/g, "");
-  if (digits.length >= 11 && (digits.startsWith("7") || digits.startsWith("8"))) {
+  // Ведущая "7" или "8" — это префикс из маски/вставки, его отрезаем всегда
+  // (в RU-номерах первая значащая цифра не бывает 7/8).
+  if (digits.startsWith("7") || digits.startsWith("8")) {
     digits = digits.slice(1);
   }
   return digits.slice(0, 10);
