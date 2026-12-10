@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "843522160922",
+    "project_id": "studytime-c73da",
+    "storage_bucket": "studytime-c73da.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:843522160922:android:6e8ffb4137e7e981e0d4a3",
+        "android_client_info": {
+          "package_name": "ru.studytime.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDZJakugDdFlGHH46hgBGLtcCEPsqPWU7o"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
