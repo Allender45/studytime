@@ -1,6 +1,7 @@
 import { err, ok, readJson } from "@/lib/api";
 import { currentUserId, roleAtLeast, roleForChild } from "@/lib/auth";
 import { query } from "@/lib/db";
+import { pushSyncToChild } from "@/lib/fcm";
 
 // POST /api/v1/children/[id]/bonus — выдать бонусные минуты (editor+).
 // Устройство применит бонус при ближайшей синхронизации.
@@ -24,5 +25,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     "INSERT INTO bonus_commands (child_id, add_sec, comment, created_by) VALUES ($1, $2, $3, $4) RETURNING id",
     [childId, addMin * 60, comment, uid]
   );
+  // Будим устройство, чтобы бонус применился сразу
+  void pushSyncToChild(childId);
   return ok({ bonusId: rows[0].id, addMin });
 }

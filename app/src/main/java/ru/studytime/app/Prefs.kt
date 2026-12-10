@@ -142,6 +142,7 @@ object Prefs {
     private const val KEY_EVENT_QUEUE = "event_queue"
     private const val KEY_LAST_SYNC_AT = "last_sync_at"
     private const val KEY_LAST_SYNC_ERROR = "last_sync_error"
+    private const val KEY_FCM_TOKEN = "fcm_token"
 
     const val DEFAULT_SERVER_URL = "https://109.195.134.181.sslip.io"
     const val EVENT_QUEUE_MAX = 500
@@ -180,6 +181,11 @@ object Prefs {
     var Context.lastSyncError: String
         get() = prefs(this).getString(KEY_LAST_SYNC_ERROR, "") ?: ""
         set(value) = prefs(this).edit().putString(KEY_LAST_SYNC_ERROR, value).apply()
+
+    /** FCM-токен устройства для push-сигналов (отправляется на сервер при sync) */
+    var Context.fcmToken: String
+        get() = prefs(this).getString(KEY_FCM_TOKEN, "") ?: ""
+        set(value) = prefs(this).edit().putString(KEY_FCM_TOKEN, value).apply()
 
     /** Отвязка устройства от сервера (локальная) */
     fun Context.clearPairing() {

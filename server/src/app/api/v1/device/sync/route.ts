@@ -23,6 +23,7 @@ interface SyncBody {
   appliedBonusIds?: number[];
   appVersion?: string;
   deviceName?: string;
+  fcmToken?: string;
 }
 
 // POST /api/v1/device/sync — главная точка синхронизации устройства.
@@ -41,13 +42,16 @@ export async function POST(req: Request) {
 
   const childId = device.childId;
 
-  // Метаданные устройства
-  if (body.appVersion || body.deviceName) {
+  // Метаданные устройства + FCM-токен для push
+  if (body.appVersion || body.deviceName || body.fcmToken) {
     await query(
       `UPDATE devices SET app_version = COALESCE($2, app_version),
-                          device_name = COALESCE($3, device_name)
+                          device_name = COALESCE($3, device_name),
+                          fcm_token = COALESCE($4, fcm_token),
+                          last_seen_at = now()
         WHERE id = $1`,
-      [device.deviceId, body.appVersion ?? null, (body.deviceName ?? "").slice(0, 100) || null]
+      [device.deviceId, body.appVersion ?? null, (body.deviceName ?? "").slice(0, 100) || null,
+       (body.fcmToken ?? "").slice(0, 500) || null]
     );
   }
 

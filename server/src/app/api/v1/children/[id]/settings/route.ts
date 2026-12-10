@@ -1,6 +1,7 @@
 import { err, ok, readJson } from "@/lib/api";
 import { currentUserId, roleAtLeast, roleForChild } from "@/lib/auth";
 import { query } from "@/lib/db";
+import { pushSyncToChild } from "@/lib/fcm";
 
 interface SettingsBody {
   rewardMin?: number;
@@ -70,5 +71,7 @@ export async function PUT(req: Request, ctx: { params: Promise<{ id: string }> }
     `UPDATE settings SET ${sets.join(", ")} WHERE child_id = $${i}`,
     params
   );
+  // Будим устройство ребёнка, чтобы оно сразу забрало настройки
+  void pushSyncToChild(childId);
   return ok({ updated: true });
 }

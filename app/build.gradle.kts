@@ -3,6 +3,13 @@ plugins {
     alias(libs.plugins.kotlin.android)
 }
 
+// Плагин google-services применяется, только когда в app/ лежит google-services.json
+// (его выдаёт Firebase Console). Без файла сборка работает, push просто не активен.
+val hasGoogleServices = file("google-services.json").exists()
+if (hasGoogleServices) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 android {
     namespace = "ru.studytime.app"
     compileSdk = libs.versions.compileSdk.get().toInt()
@@ -12,8 +19,8 @@ android {
         applicationId = "ru.studytime.app"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 5
-        versionName = "0.4.0"
+        versionCode = 6
+        versionName = "0.5.0"
     }
 
     buildTypes {
@@ -32,5 +39,7 @@ android {
 }
 
 dependencies {
-    // Прототип без внешних зависимостей: только Kotlin stdlib.
+    // Firebase Cloud Messaging: push-сигнал "sync" от сервера
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
 }

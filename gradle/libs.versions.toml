@@ -4,7 +4,14 @@ kotlin = "2.0.21"
 compileSdk = "36"
 targetSdk = "36"
 minSdk = "26"
+gms = "4.4.2"
+firebaseBom = "33.5.1"
+
+[libraries]
+firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBom" }
+firebase-messaging = { group = "com.google.firebase", name = "firebase-messaging" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+gms-googleservices = { id = "com.google.gms.google-services", version.ref = "gms" }

@@ -12,6 +12,7 @@ import ru.studytime.app.Prefs.deviceToken
 import ru.studytime.app.Prefs.discLevel
 import ru.studytime.app.Prefs.earnedTodaySec
 import ru.studytime.app.Prefs.eventQueueRaw
+import ru.studytime.app.Prefs.fcmToken
 import ru.studytime.app.Prefs.lastSyncAt
 import ru.studytime.app.Prefs.lastSyncError
 import ru.studytime.app.Prefs.pendingBonusIds
@@ -125,6 +126,7 @@ object SyncManager {
         val body = JSONObject()
             .put("deviceName", deviceName())
             .put("appVersion", appVersion(ctx))
+            .put("fcmToken", ctx.fcmToken)
             .put("state", JSONObject()
                 .put("balanceSec", ctx.balanceSec)
                 .put("streak", ctx.streak)
