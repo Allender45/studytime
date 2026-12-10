@@ -21,3 +21,6 @@ releases/
 *.iml
 .DS_Store
 Thumbs.db
+
+# Локальные скрипты деплоя (содержат доступы, не для git)
+tools/
