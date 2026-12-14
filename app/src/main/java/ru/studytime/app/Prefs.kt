@@ -106,6 +106,21 @@ object Prefs {
     fun Context.setDiscLevel(id: String, level: Int) =
         prefs(this).edit().putInt("disc_${id}_level", level).apply()
 
+    // --- Опции математики: операции и диапазоны (галочки в родительском кабинете) ---
+
+    private const val KEY_MATH_OPERATIONS = "math_operations"
+    private const val KEY_MATH_RANGES = "math_ranges"
+
+    /** Включённые операции: add, sub, mul, div */
+    var Context.mathOperations: Set<String>
+        get() = prefs(this).getStringSet(KEY_MATH_OPERATIONS, emptySet()) ?: emptySet()
+        set(value) = prefs(this).edit().putStringSet(KEY_MATH_OPERATIONS, value).apply()
+
+    /** Включённые диапазоны: 1-9, 1-99, 1-999 */
+    var Context.mathRanges: Set<String>
+        get() = prefs(this).getStringSet(KEY_MATH_RANGES, emptySet()) ?: emptySet()
+        set(value) = prefs(this).edit().putStringSet(KEY_MATH_RANGES, value).apply()
+
     // --- Журнал ответов (TSV-строки, новые сверху) ---
 
     fun Context.appendJournal(line: String) {

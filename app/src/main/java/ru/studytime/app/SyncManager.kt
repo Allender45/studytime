@@ -15,6 +15,8 @@ import ru.studytime.app.Prefs.eventQueueRaw
 import ru.studytime.app.Prefs.fcmToken
 import ru.studytime.app.Prefs.lastSyncAt
 import ru.studytime.app.Prefs.lastSyncError
+import ru.studytime.app.Prefs.mathOperations
+import ru.studytime.app.Prefs.mathRanges
 import ru.studytime.app.Prefs.pendingBonusIds
 import ru.studytime.app.Prefs.serverUrl
 import ru.studytime.app.Prefs.setDiscEnabled
@@ -192,11 +194,19 @@ object SyncManager {
         }
 
         settings.optJSONObject("disciplines")?.let { discs ->
-            for (disc in TaskEngine.disciplines) {
-                val d = discs.optJSONObject(disc.id) ?: continue
-                ctx.setDiscEnabled(disc.id, d.optBoolean("enabled", true))
-                val level = d.optInt("level", 1).coerceIn(1, disc.levelTitles.size)
-                ctx.setDiscLevel(disc.id, level)
+            // Новый формат: {"math": {"enabled": true, "operations": [...], "ranges": [...]}}
+            discs.optJSONObject(TaskEngine.MATH_ID)?.let { math ->
+                ctx.setDiscEnabled(TaskEngine.MATH_ID, math.optBoolean("enabled", true))
+                math.optJSONArray("operations")?.let { arr ->
+                    val ops = (0 until arr.length()).map { arr.getString(it) }
+                        .filter { it in TaskEngine.OPERATION_TITLES }.toSet()
+                    if (ops.isNotEmpty()) ctx.mathOperations = ops
+                }
+                math.optJSONArray("ranges")?.let { arr ->
+                    val ranges = (0 until arr.length()).map { arr.getString(it) }
+                        .filter { it in TaskEngine.RANGE_TITLES }.toSet()
+                    if (ranges.isNotEmpty()) ctx.mathRanges = ranges
+                }
             }
         }
 

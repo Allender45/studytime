@@ -12,12 +12,9 @@ import android.view.Gravity
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
-import android.widget.RadioButton
-import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.Toast
 import ru.studytime.app.Prefs.balanceSec
-import ru.studytime.app.Prefs.childDiscipline
 import ru.studytime.app.Prefs.checkPin
 import ru.studytime.app.Prefs.earnedTodaySec
 import ru.studytime.app.Prefs.hashPin
@@ -87,36 +84,18 @@ class MainActivity : Activity() {
         }
         root.addView(streakView)
 
-        // Выбор дисциплины (из включённых родителем)
-        val enabled = TaskEngine.enabledDisciplines(this)
-        if (enabled.size > 1) {
-            root.addView(TextView(this).apply {
-                text = "Что тренируем?"
-                textSize = 15f
-                setPadding(0, 0, 0, dp(4))
-            })
-            val rg = RadioGroup(this).apply { orientation = RadioGroup.VERTICAL }
-            for (disc in enabled) {
-                val rb = RadioButton(this).apply {
-                    text = disc.title
-                    id = android.view.View.generateViewId()
-                    textSize = 15f
-                }
-                rg.addView(rb)
-                if (childDiscipline == disc.id) rb.isChecked = true
-            }
-            if (rg.checkedRadioButtonId == -1) {
-                (rg.getChildAt(0) as? RadioButton)?.isChecked = true
-                childDiscipline = enabled.first().id
-            }
-            rg.setOnCheckedChangeListener { group, checkedId ->
-                val idx = group.indexOfChild(group.findViewById(checkedId))
-                if (idx >= 0) childDiscipline = enabled[idx].id
-            }
-            root.addView(rg)
-        } else if (enabled.size == 1 && childDiscipline.isEmpty()) {
-            childDiscipline = enabled.first().id
-        }
+        // Подсказка, какие задачи включены родителем
+        val opts = TaskEngine.mathOptions(this)
+        val opsText = opts.operations.mapNotNull { TaskEngine.OPERATION_TITLES[it] }.joinToString(", ")
+        val rangesText = opts.ranges.mapNotNull { TaskEngine.RANGE_TITLES[it] }
+            .joinToString(" или ") { it.replace("Числа от ", "") }
+        root.addView(TextView(this).apply {
+            text = "Задачи: $opsText · $rangesText"
+            textSize = 13f
+            setTextColor(Color.GRAY)
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, dp(12))
+        })
 
         root.addView(Button(this).apply {
             text = "🎯 Решать задачи"

@@ -8,9 +8,24 @@ interface Settings {
   rewardMin: number;
   dailyCapMin: number;
   blockedPackages: string[];
-  disciplines: Record<string, { enabled: boolean; level: number }>;
+  disciplines: {
+    math?: { enabled?: boolean; operations?: string[]; ranges?: string[] };
+  } & Record<string, unknown>;
   updatedAt: string;
 }
+
+// Опции задач по математике (должны совпадать с TaskEngine в приложении)
+const MATH_OPERATIONS: [string, string][] = [
+  ["add", "Сложение"],
+  ["sub", "Вычитание"],
+  ["mul", "Умножение"],
+  ["div", "Деление"],
+];
+const MATH_RANGES: [string, string][] = [
+  ["1-9", "Числа от 1 до 9"],
+  ["1-99", "Числа от 1 до 99"],
+  ["1-999", "Числа от 1 до 999"],
+];
 
 interface ChildData {
   child: { id: string; nickname: string; birthYear: number | null; familyId: string };
@@ -59,6 +74,9 @@ export default function ChildPage() {
   const [rewardMin, setRewardMin] = useState("");
   const [dailyCapMin, setDailyCapMin] = useState("");
   const [blocked, setBlocked] = useState("");
+  const [mathEnabled, setMathEnabled] = useState(true);
+  const [mathOps, setMathOps] = useState<string[]>(["add"]);
+  const [mathRanges, setMathRanges] = useState<string[]>(["1-9"]);
   const [bonusMin, setBonusMin] = useState("15");
   const [bonusComment, setBonusComment] = useState("");
   const [memberPhone, setMemberPhone] = useState("");
@@ -75,6 +93,14 @@ export default function ChildPage() {
       setRewardMin(String(json.data.settings.rewardMin));
       setDailyCapMin(String(json.data.settings.dailyCapMin));
       setBlocked((json.data.settings.blockedPackages as string[]).join("\n"));
+      const math = json.data.settings.disciplines?.math;
+      if (math) {
+        setMathEnabled(math.enabled !== false);
+        if (Array.isArray(math.operations) && math.operations.length > 0)
+          setMathOps(math.operations.filter((o: string) => MATH_OPERATIONS.some(([id]) => id === o)));
+        if (Array.isArray(math.ranges) && math.ranges.length > 0)
+          setMathRanges(math.ranges.filter((r: string) => MATH_RANGES.some(([id]) => id === r)));
+      }
     }
     const ev = await fetch(`/api/v1/children/${childId}/events?limit=50`);
     const evJson = await ev.json();
@@ -93,6 +119,10 @@ export default function ChildPage() {
 
   async function saveSettings() {
     setMessage("");
+    if (mathEnabled && (mathOps.length === 0 || mathRanges.length === 0)) {
+      setMessage("Выберите хотя бы одну операцию и один диапазон чисел (или выключите математику).");
+      return;
+    }
     const res = await fetch(`/api/v1/children/${childId}/settings`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
@@ -100,10 +130,21 @@ export default function ChildPage() {
         rewardMin: Number(rewardMin),
         dailyCapMin: Number(dailyCapMin),
         blockedPackages: blocked.split("\n").map((s) => s.trim()).filter(Boolean),
+        disciplines: {
+          math: {
+            enabled: mathEnabled,
+            operations: mathOps,
+            ranges: mathRanges,
+          },
+        },
       }),
     });
     const json = await res.json();
     setMessage(json.ok ? "Настройки сохранены. Устройство получит их при синхронизации." : json.error);
+  }
+
+  function toggle(list: string[], setList: (v: string[]) => void, id: string) {
+    setList(list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
   }
 
   async function sendBonus() {
@@ -199,6 +240,37 @@ export default function ChildPage() {
             <textarea rows={4} value={blocked} onChange={(e) => setBlocked(e.target.value)}
               style={{ fontFamily: "monospace", fontSize: 13 }} />
           </label>
+          <div>
+            <label style={{ display: "flex", gap: 8, alignItems: "center", fontWeight: 600 }}>
+              <input type="checkbox" checked={mathEnabled}
+                onChange={(e) => setMathEnabled(e.target.checked)} />
+              Математика
+            </label>
+            {mathEnabled && (
+              <div style={{ display: "flex", gap: 32, flexWrap: "wrap", paddingLeft: 24, marginTop: 8 }}>
+                <div>
+                  <div className="muted" style={{ marginBottom: 4 }}>Операции:</div>
+                  {MATH_OPERATIONS.map(([id, title]) => (
+                    <label key={id} style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                      <input type="checkbox" checked={mathOps.includes(id)}
+                        onChange={() => toggle(mathOps, setMathOps, id)} />
+                      {title}
+                    </label>
+                  ))}
+                </div>
+                <div>
+                  <div className="muted" style={{ marginBottom: 4 }}>Диапазоны чисел:</div>
+                  {MATH_RANGES.map(([id, title]) => (
+                    <label key={id} style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                      <input type="checkbox" checked={mathRanges.includes(id)}
+                        onChange={() => toggle(mathRanges, setMathRanges, id)} />
+                      {title}
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
           <button onClick={saveSettings}>Сохранить настройки</button>
         </div>
       )}

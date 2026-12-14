@@ -12,7 +12,6 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.content.Context
 import ru.studytime.app.Prefs.balanceSec
-import ru.studytime.app.Prefs.childDiscipline
 import ru.studytime.app.Prefs.streak
 
 /**
@@ -128,11 +127,7 @@ class TaskActivity : Activity() {
     }
 
     private fun newTask() {
-        val discId = childDiscipline.ifEmpty {
-            TaskEngine.enabledDisciplines(this).firstOrNull()?.id
-                ?: TaskEngine.disciplines.first().id
-        }
-        currentTask = TaskEngine.generateFor(this, discId)
+        currentTask = TaskEngine.generate(this)
         questionView.text = currentTask?.question ?: ""
         disciplineView.text = currentTask?.disciplineTitle ?: ""
         input.setText("")

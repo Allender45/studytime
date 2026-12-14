@@ -18,8 +18,6 @@ import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
-import android.widget.RadioButton
-import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.TextView
 import ru.studytime.app.Prefs.balanceSec
@@ -28,18 +26,18 @@ import ru.studytime.app.Prefs.childId
 import ru.studytime.app.Prefs.clearPairing
 import ru.studytime.app.Prefs.dailyCapMin
 import ru.studytime.app.Prefs.discEnabled
-import ru.studytime.app.Prefs.discLevel
 import ru.studytime.app.Prefs.earnedTodaySec
 import ru.studytime.app.Prefs.journal
 import ru.studytime.app.Prefs.lastSyncAt
 import ru.studytime.app.Prefs.lastSyncError
 import ru.studytime.app.Prefs.latestVersionCode
 import ru.studytime.app.Prefs.latestVersionName
+import ru.studytime.app.Prefs.mathOperations
+import ru.studytime.app.Prefs.mathRanges
 import ru.studytime.app.Prefs.rewardMin
 import ru.studytime.app.Prefs.serverUrl
 import ru.studytime.app.Prefs.serviceEnabled
 import ru.studytime.app.Prefs.setDiscEnabled
-import ru.studytime.app.Prefs.setDiscLevel
 import ru.studytime.app.Prefs.spentTodaySec
 import ru.studytime.app.Prefs.streak
 import ru.studytime.app.Prefs.totalCorrect
@@ -227,13 +225,12 @@ class ParentActivity : Activity() {
         root.addView(numberRow("Минут за правильный ответ:", rewardMin) { rewardMin = it })
         root.addView(numberRow("Дневной потолок заработка (мин):", dailyCapMin) { dailyCapMin = it })
 
-        // --- Дисциплины ---
-        root.addView(label("Дисциплины:", 16f, bold = true))
-        for (disc in TaskEngine.disciplines) {
-            root.addView(disciplineView(disc))
-        }
+        // --- Задачи: опции математики ---
+        root.addView(label("Задачи (математика):", 16f, bold = true))
+        root.addView(mathOptionsView())
         root.addView(label(
-            "Скоро: русский язык, английский язык — движок уже готов к новым дисциплинам.",
+            "Настройки прилетают из веб-кабинета при синхронизации. " +
+            "Скоро: русский язык, английский язык.",
             12f, color = Color.GRAY
         ))
 
@@ -270,41 +267,47 @@ class ParentActivity : Activity() {
         refreshUi()
     }
 
-    private fun disciplineView(disc: Discipline): View {
+    /** Редактор опций математики: включение, операции и диапазоны галочками. */
+    private fun mathOptionsView(): View {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val cb = CheckBox(this).apply {
-            text = disc.title
+
+        box.addView(CheckBox(this).apply {
+            text = TaskEngine.MATH_TITLE
             textSize = 15f
-            isChecked = discEnabled(disc.id, default = true)
-            setOnCheckedChangeListener { _, checked -> setDiscEnabled(disc.id, checked) }
-        }
-        box.addView(cb)
-
-        val rg = RadioGroup(this).apply {
-            orientation = RadioGroup.HORIZONTAL
-            setPadding(dp(32), 0, 0, dp(8))
-        }
-        disc.levelTitles.forEachIndexed { index, _ ->
-            val rb = RadioButton(this).apply {
-                text = "${index + 1}"
-                id = View.generateViewId()
+            isChecked = discEnabled(TaskEngine.MATH_ID, default = true)
+            setOnCheckedChangeListener { _, checked ->
+                setDiscEnabled(TaskEngine.MATH_ID, checked)
             }
-            rg.addView(rb)
-        }
-        val current = discLevel(disc.id).coerceIn(1, disc.levelTitles.size)
-        (rg.getChildAt(current - 1) as? RadioButton)?.isChecked = true
+        })
 
-        val levelLabel = label("Уровень: ${disc.levelTitles[current - 1]}", 12f, color = Color.GRAY)
-        levelLabel.setPadding(dp(32), 0, 0, dp(8))
-        rg.setOnCheckedChangeListener { group, checkedId ->
-            val idx = group.indexOfChild(group.findViewById(checkedId))
-            if (idx >= 0) {
-                setDiscLevel(disc.id, idx + 1)
-                levelLabel.text = "Уровень: ${disc.levelTitles[idx]}"
-            }
+        val ops = mathOperations.toMutableSet()
+        val ranges = mathRanges.toMutableSet()
+
+        box.addView(label("Операции:", 13f, bold = true))
+        for ((id, title) in TaskEngine.OPERATION_TITLES) {
+            box.addView(CheckBox(this).apply {
+                text = title
+                textSize = 14f
+                isChecked = id in ops
+                setOnCheckedChangeListener { _, checked ->
+                    if (checked) ops.add(id) else ops.remove(id)
+                    mathOperations = ops
+                }
+            })
         }
-        box.addView(rg)
-        box.addView(levelLabel)
+
+        box.addView(label("Диапазоны чисел:", 13f, bold = true))
+        for ((id, title) in TaskEngine.RANGE_TITLES) {
+            box.addView(CheckBox(this).apply {
+                text = title
+                textSize = 14f
+                isChecked = id in ranges
+                setOnCheckedChangeListener { _, checked ->
+                    if (checked) ranges.add(id) else ranges.remove(id)
+                    mathRanges = ranges
+                }
+            })
+        }
         return box
     }
 

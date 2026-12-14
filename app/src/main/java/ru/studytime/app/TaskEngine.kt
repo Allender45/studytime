@@ -6,8 +6,9 @@ import ru.studytime.app.Prefs.balanceSec
 import ru.studytime.app.Prefs.dailyCapMin
 import ru.studytime.app.Prefs.dayMarker
 import ru.studytime.app.Prefs.discEnabled
-import ru.studytime.app.Prefs.discLevel
 import ru.studytime.app.Prefs.earnedTodaySec
+import ru.studytime.app.Prefs.mathOperations
+import ru.studytime.app.Prefs.mathRanges
 import ru.studytime.app.Prefs.rewardMin
 import ru.studytime.app.Prefs.spentTodaySec
 import ru.studytime.app.Prefs.streak
@@ -20,69 +21,45 @@ import java.util.Locale
 import kotlin.random.Random
 
 /**
- * Движок задач. Архитектура масштабируемая:
- * каждая дисциплина — реализация интерфейса [Discipline] со своими
- * уровнями и параметрами. Чтобы добавить русский/английский язык —
- * добавь новый класс-дисциплину в [TaskEngine.disciplines].
+ * Движок задач. Опционная модель: родитель в кабинете галочками включает
+ * операции (сложение/вычитание/умножение/деление) и диапазоны чисел,
+ * а движок генерирует задачи, случайно смешивая включённые опции.
+ *
+ * Масштабирование: новые предметы (русский, английский) добавляются
+ * отдельными блоками настроек и генераторами.
  */
 
 data class Task(val question: String, val answer: Int, val disciplineTitle: String)
 
-interface Discipline {
-    val id: String
-    val title: String
-    /** Названия уровней сложности, индекс +1 = уровень */
-    val levelTitles: List<String>
-    fun generate(level: Int): Task
-}
-
-/** Математика: сложение простых чисел. */
-class MathAdditionDiscipline : Discipline {
-    override val id = "math_add"
-    override val title = "Математика: сложение"
-    override val levelTitles = listOf(
-        "Числа от 1 до 9",
-        "Числа до 50",
-        "Двузначные числа"
-    )
-
-    override fun generate(level: Int): Task = when (level.coerceIn(1, 3)) {
-        1 -> {
-            val a = Random.nextInt(1, 10)
-            val b = Random.nextInt(1, 10)
-            Task("$a + $b = ?", a + b, title)
-        }
-        2 -> {
-            val a = Random.nextInt(5, 50)
-            val b = Random.nextInt(5, 50)
-            Task("$a + $b = ?", a + b, title)
-        }
-        else -> {
-            val a = Random.nextInt(10, 100)
-            val b = Random.nextInt(10, 100)
-            Task("$a + $b = ?", a + b, title)
-        }
-    }
-}
-
-// Сюда позже добавляются новые дисциплины:
-// class RussianLanguageDiscipline : Discipline { ... }
-// class EnglishLanguageDiscipline : Discipline { ... }
+/** Включённые опции математики. */
+data class MathOptions(
+    val operations: Set<String>, // add, sub, mul, div
+    val ranges: Set<String>,     // 1-9, 1-99, 1-999
+)
 
 object TaskEngine {
 
-    val disciplines: List<Discipline> = listOf(
-        MathAdditionDiscipline()
+    const val MATH_ID = "math"
+    const val MATH_TITLE = "Математика"
+
+    val OPERATION_TITLES: Map<String, String> = linkedMapOf(
+        "add" to "Сложение",
+        "sub" to "Вычитание",
+        "mul" to "Умножение",
+        "div" to "Деление",
     )
+
+    val RANGE_TITLES: Map<String, String> = linkedMapOf(
+        "1-9" to "Числа от 1 до 9",
+        "1-99" to "Числа от 1 до 99",
+        "1-999" to "Числа от 1 до 999",
+    )
+
+    private val DEFAULT_OPTIONS = MathOptions(setOf("add"), setOf("1-9"))
 
     /** Бонус за серию: каждые N верных ответов подряд — +60 сек */
     const val STREAK_EVERY = 5
     const val STREAK_BONUS_SEC = 60
-
-    // Крючок под будущий «бонус сложности»: множитель награды от уровня.
-    // Пока не используется — награда одинаковая на всех уровнях.
-    @Suppress("unused")
-    fun difficultyMultiplier(level: Int): Float = 1.0f
 
     private fun today(): String =
         SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
@@ -100,21 +77,69 @@ object TaskEngine {
         }
     }
 
-    /** Дисциплины, включённые родителем (для выбора ребёнком). */
-    fun enabledDisciplines(ctx: Context): List<Discipline> =
-        disciplines.filter { ctx.discEnabled(it.id) }
-
-    /** Случайная задача из включённых дисциплин (режим заглушки). */
-    fun generate(ctx: Context): Task {
-        val pool = enabledDisciplines(ctx).ifEmpty { disciplines.take(1) }
-        val disc = pool.random()
-        return disc.generate(ctx.discLevel(disc.id))
+    /** Текущие опции математики (с дефолтами, если родитель ничего не настроил). */
+    fun mathOptions(ctx: Context): MathOptions {
+        val ops = ctx.mathOperations.ifEmpty { DEFAULT_OPTIONS.operations }
+        val ranges = ctx.mathRanges.ifEmpty { DEFAULT_OPTIONS.ranges }
+        return MathOptions(ops, ranges)
     }
 
-    /** Задача по конкретной дисциплине (режим тренировки в детской части). */
-    fun generateFor(ctx: Context, disciplineId: String): Task {
-        val disc = disciplines.find { it.id == disciplineId } ?: disciplines.first()
-        return disc.generate(ctx.discLevel(disc.id))
+    fun isMathEnabled(ctx: Context): Boolean = ctx.discEnabled(MATH_ID, default = true)
+
+    /** Случайная задача по включённым опциям. */
+    fun generate(ctx: Context): Task = generateMath(mathOptions(ctx))
+
+    /** Совместимость со старым вызовом из TaskActivity: дисциплина пока одна. */
+    fun generateFor(ctx: Context, @Suppress("UNUSED_PARAMETER") disciplineId: String): Task =
+        generate(ctx)
+
+    /** Все включённые опции равновероятны: сначала операция, потом диапазон. */
+    fun generateMath(options: MathOptions): Task {
+        val op = options.operations.random()
+        val range = options.ranges.random()
+        val max = range.substringAfter("-").toIntOrNull() ?: 9
+        return when (op) {
+            "add" -> genAdd(max)
+            "sub" -> genSub(max)
+            "mul" -> genMul(max)
+            "div" -> genDiv(max)
+            else -> genAdd(max)
+        }
+    }
+
+    private fun genAdd(max: Int): Task {
+        val a = Random.nextInt(1, max + 1)
+        val b = Random.nextInt(1, max + 1)
+        return Task("$a + $b = ?", a + b, MATH_TITLE)
+    }
+
+    private fun genSub(max: Int): Task {
+        val a = Random.nextInt(1, max + 1)
+        val b = Random.nextInt(1, a + 1) // ответ неотрицательный
+        return Task("$a − $b = ?", a - b, MATH_TITLE)
+    }
+
+    /** Таблица умножения, масштабируется диапазоном: до 9 → до 9, до 99 → до 12, до 999 → до 20. */
+    private fun tableLimit(max: Int): Int = when {
+        max >= 999 -> 20
+        max >= 99 -> 12
+        else -> 9
+    }
+
+    private fun genMul(max: Int): Task {
+        val lim = tableLimit(max)
+        val a = Random.nextInt(2, lim + 1)
+        val b = Random.nextInt(2, lim + 1)
+        return Task("$a × $b = ?", a * b, MATH_TITLE)
+    }
+
+    /** Деление: берём делитель и частное из таблицы, делимое = их произведение (всегда нацело). */
+    private fun genDiv(max: Int): Task {
+        val lim = tableLimit(max)
+        val divisor = Random.nextInt(2, lim + 1)
+        val quotient = Random.nextInt(2, lim + 1)
+        val dividend = divisor * quotient
+        return Task("$dividend ÷ $divisor = ?", quotient, MATH_TITLE)
     }
 
     /** Дневной лимит заработка исчерпан? */
