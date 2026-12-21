@@ -61,7 +61,7 @@ CREATE TABLE settings (
     reward_min       INT NOT NULL DEFAULT 2,
     daily_cap_min    INT NOT NULL DEFAULT 60,
     blocked_packages JSONB NOT NULL DEFAULT '[]',
-    disciplines      JSONB NOT NULL DEFAULT '{"math": {"enabled": true, "operations": ["add"], "ranges": ["1-9"]}}',  -- опции задач
+    disciplines      JSONB NOT NULL DEFAULT '{"math": {"enabled": true, "operations": {"add": ["1-9"]}}}',  -- опции задач
     updated_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_by       UUID REFERENCES users(id)
 );

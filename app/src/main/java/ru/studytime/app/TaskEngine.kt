@@ -7,8 +7,7 @@ import ru.studytime.app.Prefs.dailyCapMin
 import ru.studytime.app.Prefs.dayMarker
 import ru.studytime.app.Prefs.discEnabled
 import ru.studytime.app.Prefs.earnedTodaySec
-import ru.studytime.app.Prefs.mathOperations
-import ru.studytime.app.Prefs.mathRanges
+import ru.studytime.app.Prefs.mathOpRanges
 import ru.studytime.app.Prefs.rewardMin
 import ru.studytime.app.Prefs.spentTodaySec
 import ru.studytime.app.Prefs.streak
@@ -31,11 +30,14 @@ import kotlin.random.Random
 
 data class Task(val question: String, val answer: Int, val disciplineTitle: String)
 
-/** Включённые опции математики. */
+/** Включённые опции математики: для каждой операции свой набор диапазонов. */
 data class MathOptions(
-    val operations: Set<String>, // add, sub, mul, div
-    val ranges: Set<String>,     // 1-9, 1-99, 1-999
-)
+    val opRanges: Map<String, Set<String>>, // "add" -> {"1-9", "1-99"}, ...
+) {
+    /** Операции, у которых выбран хотя бы один диапазон. */
+    val enabledOps: List<String>
+        get() = TaskEngine.OPERATION_TITLES.keys.filter { !opRanges[it].isNullOrEmpty() }
+}
 
 object TaskEngine {
 
@@ -55,7 +57,7 @@ object TaskEngine {
         "1-999" to "Числа от 1 до 999",
     )
 
-    private val DEFAULT_OPTIONS = MathOptions(setOf("add"), setOf("1-9"))
+    private val DEFAULT_OPTIONS = MathOptions(mapOf("add" to setOf("1-9")))
 
     /** Бонус за серию: каждые N верных ответов подряд — +60 сек */
     const val STREAK_EVERY = 5
@@ -79,9 +81,8 @@ object TaskEngine {
 
     /** Текущие опции математики (с дефолтами, если родитель ничего не настроил). */
     fun mathOptions(ctx: Context): MathOptions {
-        val ops = ctx.mathOperations.ifEmpty { DEFAULT_OPTIONS.operations }
-        val ranges = ctx.mathRanges.ifEmpty { DEFAULT_OPTIONS.ranges }
-        return MathOptions(ops, ranges)
+        val map = OPERATION_TITLES.keys.associateWith { op -> ctx.mathOpRanges(op) }
+        return if (map.values.any { it.isNotEmpty() }) MathOptions(map) else DEFAULT_OPTIONS
     }
 
     fun isMathEnabled(ctx: Context): Boolean = ctx.discEnabled(MATH_ID, default = true)
@@ -93,11 +94,11 @@ object TaskEngine {
     fun generateFor(ctx: Context, @Suppress("UNUSED_PARAMETER") disciplineId: String): Task =
         generate(ctx)
 
-    /** Все включённые опции равновероятны: сначала операция, потом диапазон. */
+    /** Сначала случайная операция (из имеющих диапазоны), потом случайный её диапазон. */
     fun generateMath(options: MathOptions): Task {
-        val op = options.operations.random()
-        val range = options.ranges.random()
-        val max = range.substringAfter("-").toIntOrNull() ?: 9
+        val op = options.enabledOps.ifEmpty { DEFAULT_OPTIONS.enabledOps }.random()
+        val ranges = options.opRanges[op].orEmpty().ifEmpty { setOf("1-9") }
+        val max = ranges.random().substringAfter("-").toIntOrNull() ?: 9
         return when (op) {
             "add" -> genAdd(max)
             "sub" -> genSub(max)

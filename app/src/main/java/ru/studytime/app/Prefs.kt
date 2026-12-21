@@ -106,20 +106,16 @@ object Prefs {
     fun Context.setDiscLevel(id: String, level: Int) =
         prefs(this).edit().putInt("disc_${id}_level", level).apply()
 
-    // --- Опции математики: операции и диапазоны (галочки в родительском кабинете) ---
+    // --- Опции математики: для каждой операции свои диапазоны (галочки в кабинете) ---
 
-    private const val KEY_MATH_OPERATIONS = "math_operations"
-    private const val KEY_MATH_RANGES = "math_ranges"
+    private const val KEY_MATH_OP_RANGES_PREFIX = "math_ranges_" // + add/sub/mul/div
 
-    /** Включённые операции: add, sub, mul, div */
-    var Context.mathOperations: Set<String>
-        get() = prefs(this).getStringSet(KEY_MATH_OPERATIONS, emptySet()) ?: emptySet()
-        set(value) = prefs(this).edit().putStringSet(KEY_MATH_OPERATIONS, value).apply()
+    /** Диапазоны конкретной операции: add, sub, mul, div → {"1-9", "1-99"} */
+    fun Context.mathOpRanges(op: String): Set<String> =
+        prefs(this).getStringSet(KEY_MATH_OP_RANGES_PREFIX + op, emptySet()) ?: emptySet()
 
-    /** Включённые диапазоны: 1-9, 1-99, 1-999 */
-    var Context.mathRanges: Set<String>
-        get() = prefs(this).getStringSet(KEY_MATH_RANGES, emptySet()) ?: emptySet()
-        set(value) = prefs(this).edit().putStringSet(KEY_MATH_RANGES, value).apply()
+    fun Context.setMathOpRanges(op: String, ranges: Set<String>) =
+        prefs(this).edit().putStringSet(KEY_MATH_OP_RANGES_PREFIX + op, ranges).apply()
 
     // --- Журнал ответов (TSV-строки, новые сверху) ---
 

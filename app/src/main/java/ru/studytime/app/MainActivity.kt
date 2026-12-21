@@ -86,11 +86,14 @@ class MainActivity : Activity() {
 
         // Подсказка, какие задачи включены родителем
         val opts = TaskEngine.mathOptions(this)
-        val opsText = opts.operations.mapNotNull { TaskEngine.OPERATION_TITLES[it] }.joinToString(", ")
-        val rangesText = opts.ranges.mapNotNull { TaskEngine.RANGE_TITLES[it] }
-            .joinToString(" или ") { it.replace("Числа от ", "") }
+        val opsText = opts.enabledOps.joinToString(", ") { op ->
+            val ranges = opts.opRanges[op].orEmpty()
+                .sorted()
+                .joinToString(", ") { "до ${it.substringAfter("-")}" }
+            "${TaskEngine.OPERATION_TITLES[op]} ($ranges)"
+        }
         root.addView(TextView(this).apply {
-            text = "Задачи: $opsText · $rangesText"
+            text = "Задачи: $opsText"
             textSize = 13f
             setTextColor(Color.GRAY)
             gravity = Gravity.CENTER

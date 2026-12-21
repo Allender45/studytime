@@ -15,8 +15,7 @@ import ru.studytime.app.Prefs.eventQueueRaw
 import ru.studytime.app.Prefs.fcmToken
 import ru.studytime.app.Prefs.lastSyncAt
 import ru.studytime.app.Prefs.lastSyncError
-import ru.studytime.app.Prefs.mathOperations
-import ru.studytime.app.Prefs.mathRanges
+import ru.studytime.app.Prefs.setMathOpRanges
 import ru.studytime.app.Prefs.pendingBonusIds
 import ru.studytime.app.Prefs.serverUrl
 import ru.studytime.app.Prefs.setDiscEnabled
@@ -194,23 +193,39 @@ object SyncManager {
         }
 
         settings.optJSONObject("disciplines")?.let { discs ->
-            // Новый формат: {"math": {"enabled": true, "operations": [...], "ranges": [...]}}
+            // Формат: {"math": {"enabled": true, "operations": {"add": ["1-9"], "sub": ["1-99"]}}}
             discs.optJSONObject(TaskEngine.MATH_ID)?.let { math ->
                 ctx.setDiscEnabled(TaskEngine.MATH_ID, math.optBoolean("enabled", true))
-                math.optJSONArray("operations")?.let { arr ->
-                    val ops = (0 until arr.length()).map { arr.getString(it) }
-                        .filter { it in TaskEngine.OPERATION_TITLES }.toSet()
-                    if (ops.isNotEmpty()) ctx.mathOperations = ops
-                }
-                math.optJSONArray("ranges")?.let { arr ->
-                    val ranges = (0 until arr.length()).map { arr.getString(it) }
-                        .filter { it in TaskEngine.RANGE_TITLES }.toSet()
-                    if (ranges.isNotEmpty()) ctx.mathRanges = ranges
-                }
+                applyMathOperations(ctx, math)
             }
         }
 
         ctx.settingsAppliedAt = updatedAt
+    }
+
+    /** Разобрать operations из настроек: объект op→ranges (новый) или массив+общий ranges (старый). */
+    private fun applyMathOperations(ctx: Context, math: JSONObject) {
+        val opsNode = math.opt("operations") ?: return
+        if (opsNode is JSONObject) {
+            for (op in TaskEngine.OPERATION_TITLES.keys) {
+                val arr = opsNode.optJSONArray(op) ?: continue
+                val ranges = (0 until arr.length()).map { arr.getString(it) }
+                    .filter { it in TaskEngine.RANGE_TITLES }.toSet()
+                ctx.setMathOpRanges(op, ranges)
+            }
+        } else if (opsNode is JSONArray) {
+            // Старый формат: "operations": ["add"], "ranges": ["1-9"] — общий диапазон всем операциям
+            val ops = (0 until opsNode.length()).map { opsNode.getString(it) }
+                .filter { it in TaskEngine.OPERATION_TITLES }
+            val rangesArr = math.optJSONArray("ranges")
+            val ranges = if (rangesArr != null) {
+                (0 until rangesArr.length()).map { rangesArr.getString(it) }
+                    .filter { it in TaskEngine.RANGE_TITLES }.toSet()
+            } else emptySet()
+            if (ranges.isNotEmpty()) {
+                for (op in ops) ctx.setMathOpRanges(op, ranges)
+            }
+        }
     }
 
     /** Применить бонусы от родителя: начислить секунды, запомнить для подтверждения. */

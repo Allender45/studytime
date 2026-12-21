@@ -32,8 +32,8 @@ import ru.studytime.app.Prefs.lastSyncAt
 import ru.studytime.app.Prefs.lastSyncError
 import ru.studytime.app.Prefs.latestVersionCode
 import ru.studytime.app.Prefs.latestVersionName
-import ru.studytime.app.Prefs.mathOperations
-import ru.studytime.app.Prefs.mathRanges
+import ru.studytime.app.Prefs.mathOpRanges
+import ru.studytime.app.Prefs.setMathOpRanges
 import ru.studytime.app.Prefs.rewardMin
 import ru.studytime.app.Prefs.serverUrl
 import ru.studytime.app.Prefs.serviceEnabled
@@ -267,7 +267,7 @@ class ParentActivity : Activity() {
         refreshUi()
     }
 
-    /** Редактор опций математики: включение, операции и диапазоны галочками. */
+    /** Редактор опций математики: у каждой операции свои диапазоны галочками. */
     private fun mathOptionsView(): View {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
@@ -280,33 +280,26 @@ class ParentActivity : Activity() {
             }
         })
 
-        val ops = mathOperations.toMutableSet()
-        val ranges = mathRanges.toMutableSet()
-
-        box.addView(label("Операции:", 13f, bold = true))
-        for ((id, title) in TaskEngine.OPERATION_TITLES) {
-            box.addView(CheckBox(this).apply {
-                text = title
-                textSize = 14f
-                isChecked = id in ops
-                setOnCheckedChangeListener { _, checked ->
-                    if (checked) ops.add(id) else ops.remove(id)
-                    mathOperations = ops
-                }
-            })
-        }
-
-        box.addView(label("Диапазоны чисел:", 13f, bold = true))
-        for ((id, title) in TaskEngine.RANGE_TITLES) {
-            box.addView(CheckBox(this).apply {
-                text = title
-                textSize = 14f
-                isChecked = id in ranges
-                setOnCheckedChangeListener { _, checked ->
-                    if (checked) ranges.add(id) else ranges.remove(id)
-                    mathRanges = ranges
-                }
-            })
+        // Для каждой операции — свои диапазоны. Операция включена, если выбран диапазон.
+        for ((op, opTitle) in TaskEngine.OPERATION_TITLES) {
+            val selected = mathOpRanges(op).toMutableSet()
+            box.addView(label(opTitle, 14f, bold = true))
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(dp(24), 0, 0, dp(4))
+            }
+            for ((rangeId, rangeTitle) in TaskEngine.RANGE_TITLES) {
+                row.addView(CheckBox(this).apply {
+                    text = rangeTitle.replace("Числа от ", "")
+                    textSize = 14f
+                    isChecked = rangeId in selected
+                    setOnCheckedChangeListener { _, checked ->
+                        if (checked) selected.add(rangeId) else selected.remove(rangeId)
+                        setMathOpRanges(op, selected)
+                    }
+                })
+            }
+            box.addView(row)
         }
         return box
     }

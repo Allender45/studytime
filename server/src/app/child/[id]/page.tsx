@@ -9,7 +9,12 @@ interface Settings {
   dailyCapMin: number;
   blockedPackages: string[];
   disciplines: {
-    math?: { enabled?: boolean; operations?: string[]; ranges?: string[] };
+    math?: {
+      enabled?: boolean;
+      // новый формат: { add: ["1-9"], ... }; старый: ["add"] + ranges: [...]
+      operations?: Record<string, string[]> | string[];
+      ranges?: string[];
+    };
   } & Record<string, unknown>;
   updatedAt: string;
 }
@@ -75,8 +80,8 @@ export default function ChildPage() {
   const [dailyCapMin, setDailyCapMin] = useState("");
   const [blocked, setBlocked] = useState("");
   const [mathEnabled, setMathEnabled] = useState(true);
-  const [mathOps, setMathOps] = useState<string[]>(["add"]);
-  const [mathRanges, setMathRanges] = useState<string[]>(["1-9"]);
+  // Для каждой операции — свой набор диапазонов
+  const [mathOpRanges, setMathOpRanges] = useState<Record<string, string[]>>({ add: ["1-9"] });
   const [bonusMin, setBonusMin] = useState("15");
   const [bonusComment, setBonusComment] = useState("");
   const [memberPhone, setMemberPhone] = useState("");
@@ -96,10 +101,26 @@ export default function ChildPage() {
       const math = json.data.settings.disciplines?.math;
       if (math) {
         setMathEnabled(math.enabled !== false);
-        if (Array.isArray(math.operations) && math.operations.length > 0)
-          setMathOps(math.operations.filter((o: string) => MATH_OPERATIONS.some(([id]) => id === o)));
-        if (Array.isArray(math.ranges) && math.ranges.length > 0)
-          setMathRanges(math.ranges.filter((r: string) => MATH_RANGES.some(([id]) => id === r)));
+        const validOps = MATH_OPERATIONS.map(([id]) => id);
+        const validRanges = MATH_RANGES.map(([id]) => id);
+        if (Array.isArray(math.operations)) {
+          // Старый формат: общий список диапазонов всем операциям
+          const ranges = (math.ranges ?? ["1-9"]).filter((r: string) => validRanges.includes(r));
+          const converted: Record<string, string[]> = {};
+          for (const op of math.operations) {
+            if (validOps.includes(op)) converted[op] = ranges.length > 0 ? ranges : ["1-9"];
+          }
+          if (Object.keys(converted).length > 0) setMathOpRanges(converted);
+        } else if (math.operations && typeof math.operations === "object") {
+          const parsed: Record<string, string[]> = {};
+          for (const op of validOps) {
+            const ranges = math.operations[op];
+            if (Array.isArray(ranges)) {
+              parsed[op] = ranges.filter((r: string) => validRanges.includes(r));
+            }
+          }
+          setMathOpRanges(parsed);
+        }
       }
     }
     const ev = await fetch(`/api/v1/children/${childId}/events?limit=50`);
@@ -119,8 +140,13 @@ export default function ChildPage() {
 
   async function saveSettings() {
     setMessage("");
-    if (mathEnabled && (mathOps.length === 0 || mathRanges.length === 0)) {
-      setMessage("Выберите хотя бы одну операцию и один диапазон чисел (или выключите математику).");
+    // Оставляем только операции с выбранными диапазонами
+    const operations: Record<string, string[]> = {};
+    for (const [op, ranges] of Object.entries(mathOpRanges)) {
+      if (ranges.length > 0) operations[op] = ranges;
+    }
+    if (mathEnabled && Object.keys(operations).length === 0) {
+      setMessage("Выберите хотя бы один диапазон хотя бы для одной операции (или выключите математику).");
       return;
     }
     const res = await fetch(`/api/v1/children/${childId}/settings`, {
@@ -133,8 +159,7 @@ export default function ChildPage() {
         disciplines: {
           math: {
             enabled: mathEnabled,
-            operations: mathOps,
-            ranges: mathRanges,
+            operations,
           },
         },
       }),
@@ -143,8 +168,12 @@ export default function ChildPage() {
     setMessage(json.ok ? "Настройки сохранены. Устройство получит их при синхронизации." : json.error);
   }
 
-  function toggle(list: string[], setList: (v: string[]) => void, id: string) {
-    setList(list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
+  function toggleOpRange(op: string, range: string) {
+    const current = mathOpRanges[op] ?? [];
+    const next = current.includes(range)
+      ? current.filter((r) => r !== range)
+      : [...current, range];
+    setMathOpRanges({ ...mathOpRanges, [op]: next });
   }
 
   async function sendBonus() {
@@ -247,27 +276,23 @@ export default function ChildPage() {
               Математика
             </label>
             {mathEnabled && (
-              <div style={{ display: "flex", gap: 32, flexWrap: "wrap", paddingLeft: 24, marginTop: 8 }}>
-                <div>
-                  <div className="muted" style={{ marginBottom: 4 }}>Операции:</div>
-                  {MATH_OPERATIONS.map(([id, title]) => (
-                    <label key={id} style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                      <input type="checkbox" checked={mathOps.includes(id)}
-                        onChange={() => toggle(mathOps, setMathOps, id)} />
-                      {title}
-                    </label>
-                  ))}
+              <div style={{ paddingLeft: 24, marginTop: 8 }}>
+                <div className="muted" style={{ marginBottom: 4 }}>
+                  Для каждой операции отметьте диапазоны чисел:
                 </div>
-                <div>
-                  <div className="muted" style={{ marginBottom: 4 }}>Диапазоны чисел:</div>
-                  {MATH_RANGES.map(([id, title]) => (
-                    <label key={id} style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                      <input type="checkbox" checked={mathRanges.includes(id)}
-                        onChange={() => toggle(mathRanges, setMathRanges, id)} />
-                      {title}
-                    </label>
-                  ))}
-                </div>
+                {MATH_OPERATIONS.map(([op, opTitle]) => (
+                  <div key={op} style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap", marginTop: 4 }}>
+                    <span style={{ width: 110 }}>{opTitle}</span>
+                    {MATH_RANGES.map(([rangeId, rangeTitle]) => (
+                      <label key={rangeId} style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                        <input type="checkbox"
+                          checked={(mathOpRanges[op] ?? []).includes(rangeId)}
+                          onChange={() => toggleOpRange(op, rangeId)} />
+                        {rangeTitle.replace("Числа от ", "")}
+                      </label>
+                    ))}
+                  </div>
+                ))}
               </div>
             )}
           </div>
